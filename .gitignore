@@ -5,3 +5,7 @@ README.md
 # ignore an entire directory
 /Standby*
 /wiki/
+
+# Python
+venv/
+__pycache__/

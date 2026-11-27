@@ -4,14 +4,27 @@ from PIL import Image
 from PIL import ImageDraw
 from PIL import ImageFont
 
+def textsize(draw, text, font):
+    """Replacement for ImageDraw.textsize(), removed in Pillow 10.
+
+    Returns (width, height) measured from the drawing origin, which matches
+    what textsize() used to return, so existing layout coordinates still fit.
+    """
+    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+    return right, bottom
+
 def show_logo(filename, device):
     logoImage = Image.new('1', (device.width, device.height))
     img_path = os.path.dirname(os.path.realpath(__file__)) + '/../img/'
     try:
-        logoImage = Image.open(img_path + filename).convert('1') #.resize((device.width, device.height), Image.ANTIALIAS)
+        logoImage = Image.open(img_path + filename).convert('1') #.resize((device.width, device.height), Image.LANCZOS)
     except IOError:
         print("Cannot open file %s" % filename)
         pass
+    if logoImage.size != (device.width, device.height):   # center logos that do not match the display size
+        canvas = Image.new('1', (device.width, device.height))
+        canvas.paste(logoImage, ((device.width - logoImage.width) // 2, (device.height - logoImage.height) // 2))
+        logoImage = canvas
     device.display(logoImage)
 
 def load_font(filename, font_size):
@@ -42,7 +55,7 @@ class StaticText(Screen):
         super(StaticText, self).__init__(height, width)
 
         self.textlabel = textlabel
-        self.textwidth, self.textheight = self.draw.textsize(textlabel, font=font)
+        self.textwidth, self.textheight = textsize(self.draw, textlabel, font=font)
         self.center = center
         self.image = Image.new('1', (self.textwidth+2, self.textheight+2), bgcolor)   #Need to investigate what are the result of +2 is
         self.draw = ImageDraw.Draw(self.image)
@@ -67,7 +80,7 @@ class ScrollText(Screen):
         self.endScrollMargin = 2               #could not see a difference when set to 4. Maybe a higher number?
 
         self.textlabel = textlabel
-        self.textwidth, self.textheight = self.draw.textsize(textlabel, font=font)
+        self.textwidth, self.textheight = textsize(self.draw, textlabel, font=font)
         self.stopPosition =  self.textwidth - width + self.endScrollMargin
 
         self.image = Image.new('1', (self.textwidth + 4, self.textheight + 4))    #Need to investigate what are the result of +4 is

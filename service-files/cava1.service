@@ -4,9 +4,9 @@ Description=cava1
 [Service]
 Type=simple
 WorkingDirectory=/home/volumio
-ExecStart=/usr/local/bin/cava -p /home/volumio/NR1-UI/ConfigurationFiles/cava1/config
-StandardOutput=syslog
-StandardError=syslog
+ExecStart=/usr/local/bin/cava -p @APP_DIR@/ConfigurationFiles/cava1/config
+StandardOutput=journal
+StandardError=journal
 SyslogIdentifier=cava1
 User=volumio
 Group=volumio

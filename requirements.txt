@@ -1,0 +1,27 @@
+# Python dependencies for VolumioUI.
+# Target: Raspbian 12 (Bookworm), Python 3.11. Also tested with Python 3.13.
+# Installed into /home/volumio/VolumioUI/venv by install.sh.
+
+# Display drivers and rendering. Keep the lowercase name: pip 26 rejects the
+# piwheels wheel for "Pillow" (name mismatch) and compiles it from source.
+pillow>=10
+luma.core>=2.4
+luma.oled>=3.13
+luma.lcd>=2.11
+# luma.core no longer depends on spidev, but every SPI display needs it.
+spidev>=3.6
+# cbor2 (a luma.core dependency) 6.x needs a Rust compiler when no wheel
+# exists for the Pi's architecture; 5.x has a pure-Python fallback.
+cbor2<6
+
+# Volumio's backend runs Socket.IO 2.x (Engine.IO v3). python-socketio 5.x only
+# talks to Socket.IO 3.x/4.x servers, so stay on the 4.x client line.
+python-socketio[client]>=4.6,<5
+python-engineio>=3.14,<4
+
+requests>=2.28
+
+# GPIO access. rpi-lgpio provides the RPi.GPIO module on top of lgpio. The
+# original RPi.GPIO cannot add edge detection on Bookworm kernels (6.6+), which
+# the buttons and the rotary encoder need. Do not install both packages.
+rpi-lgpio>=0.6

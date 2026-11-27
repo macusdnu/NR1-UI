@@ -1,20 +1,14 @@
-#!/usr/bin/python3
-#      ____  ____  ___   __  ___   __     _   ______ ___
-#     / __ )/ __ \/   | / / / / | / /    / | / / __ <  /
-#    / __  / /_/ / /| |/ / / /  |/ /    /  |/ / /_/ / / 
-#   / /_/ / _, _/ ___ / /_/ / /|  /    / /|  / _, _/ /  
-#  /_____/_/ |_/_/  |_\____/_/ |_/    /_/ |_/_/ |_/_/   
+#!/usr/bin/env python3
+#    _    __      __                _       __  ______
+#   | |  / /___  / /_  ______ ___  (_)___  / / / /  _/
+#   | | / / __ \/ / / / / __ `__ \/ / __ \/ / / // /
+#   | |/ / /_/ / / /_/ / / / / / / / /_/ / /_/ // /
+#   |___/\____/_/\__,_/_/ /_/ /_/_/\____/\____/___/
 #    __  __              ____     __          ___            
 #   / / / /__ ___ ____  /  _/__  / /____ ____/ _/__ ________ 
 #  / /_/ (_-</ -_) __/ _/ // _ \/ __/ -_) __/ _/ _ `/ __/ -_)
 #  \____/___/\__/_/   /___/_//_/\__/\__/_/ /_/ \_,_/\__/\__/ 
-#
-#  For more Informations visit: https://github.com/Maschine2501/NR1-UI
-#   _           __  __ ___ ___ ___  __  _ 
-#  | |__ _  _  |  \/  / __|_  ) __|/  \/ |
-#  | '_ \ || | | |\/| \__ \/ /|__ \ () | |
-#  |_.__/\_, | |_|  |_|___/___|___/\__/|_|
-#        |__/                                                                                                                                            
+#                                                                                                                                           
 #________________________________________________________________________________________
 #________________________________________________________________________________________
 #	
@@ -24,45 +18,49 @@
 # _/ // / / / / / /_/ / /_/ / /  / /_(__  )  _   
 #/___/_/ /_/ /_/ .___/\____/_/   \__/____/  (_)  
 #             /_/                                
-from __future__ import unicode_literals
 import requests
 import os
-import sys
-import time
+
 import threading
 import signal
 import json
-import pycurl
-import pprint
 import subprocess
+import traceback
 import RPi.GPIO as GPIO
-from time import*
-from datetime import timedelta as timedelta
+from time import sleep, time, strftime
+from datetime import timedelta
+from datetime import datetime
 from threading import Thread
-from socketIO_client import SocketIO
-from datetime import datetime as datetime
-from io import BytesIO 
 from PIL import Image
 from PIL import ImageDraw
 from PIL import ImageFont
 from modules.pushbutton import PushButton
 from modules.rotaryencoder import RotaryEncoder
-import uuid
-import numpy as np
+from modules.volumiosocket import VolumioSocket
 from ConfigurationFiles.PreConfiguration import*
+import urllib.parse
 import urllib.request
-from urllib.parse import* #from urllib import*
-from urllib.parse import urlparse
-from urllib.parse import urlencode
 import ssl
 import re
-import fnmatch
 sleep(5.0)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))   # VolumioUI install directory
+LAYOUT_FILE = os.path.join(BASE_DIR, 'ConfigurationFiles', 'LayoutSet.txt')
+
+def save_layout(layout):
+    with open(LAYOUT_FILE, 'w') as layout_file:
+        layout_file.write(layout)
+
+def linspace(start, stop, samples):
+    if samples < 2:
+        return [float(start)] * samples
+    step = (stop - start) / (samples - 1)
+    return [start + step * i for i in range(samples)]
 
 # Socket-IO-Configuration for Rest API
 volumio_host = 'localhost'
 volumio_port = 3000
-volumioIO = SocketIO(volumio_host, volumio_port)
+volumioIO = VolumioSocket(volumio_host, volumio_port)
 
 # Logic to prevent freeze if FIFO-Out for Cava is missing:
 ReNewMPDconf = {'endpoint': 'music_service/mpd', 'method': 'createMPDFile', 'data': ''}
@@ -123,71 +121,52 @@ if DisplayTechnology == 'i2c1306':
     if SpectrumActive == False:
         ScreenList = ['Progress-Bar', 'Essential']
 
-NowPlayingLayoutSave=open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt').readline().rstrip()
+with open(LAYOUT_FILE) as layout_file:
+    NowPlayingLayoutSave = layout_file.readline().rstrip()
 print('Layout selected during setup: ', NowPlayingLayout)
 print('Last manually selected Layout: ', NowPlayingLayoutSave)
 
 if DisplayTechnology == 'spi1322':
     if NowPlayingLayout not in ScreenList:
-        WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-        WriteScreen1.write('No-Spectrum')
-        WriteScreen1.close
+        save_layout('No-Spectrum')
         NowPlayingLayout = 'No-Spectrum'
 
 if DisplayTechnology == 'spi1351':
     if NowPlayingLayout not in ScreenList:
-        WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-        WriteScreen1.write('No-Spectrum')
-        WriteScreen1.close
+        save_layout('No-Spectrum')
         NowPlayingLayout = 'No-Spectrum'
 
 if DisplayTechnology == 'st7735':
     if NowPlayingLayout not in ScreenList:
-        WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-        WriteScreen1.write('No-Spectrum')
-        WriteScreen1.close
+        save_layout('No-Spectrum')
         NowPlayingLayout = 'No-Spectrum'
 
 if DisplayTechnology == 'Braun':
     if NowPlayingLayout not in ScreenList:
-        WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-        WriteScreen1.write('No-Spectrum')
-        WriteScreen1.close
+        save_layout('No-Spectrum')
         NowPlayingLayout = 'No-Spectrum'        
 
 if DisplayTechnology == 'i2c1306':
     if NowPlayingLayout not in ScreenList:
-        WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-        WriteScreen1.write('Progress-Bar')
-        WriteScreen1.close
+        save_layout('Progress-Bar')
         NowPlayingLayout = 'Progress-Bar'        
 
 if NowPlayingLayoutSave != NowPlayingLayout:
     if NowPlayingLayoutSave not in ScreenList and SpectrumActive == False:
         if DisplayTechnology == 'i2c1306':
-            WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-            WriteScreen1.write('Progress-Bar')
-            WriteScreen1.close
+            save_layout('Progress-Bar')
             NowPlayingLayout = 'Progress-Bar'
         if DisplayTechnology == 'spi1322':
-            WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-            WriteScreen1.write('No-Spectrum')
-            WriteScreen1.close
+            save_layout('No-Spectrum')
             NowPlayingLayout = 'No-Spectrum'
         if DisplayTechnology == 'spi1351':
-            WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-            WriteScreen1.write('No-Spectrum')
-            WriteScreen1.close
+            save_layout('No-Spectrum')
             NowPlayingLayout = 'No-Spectrum'
         if DisplayTechnology == 'st7735':
-            WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-            WriteScreen1.write('No-Spectrum')
-            WriteScreen1.close
+            save_layout('No-Spectrum')
             NowPlayingLayout = 'No-Spectrum'
         if DisplayTechnology == 'Braun':
-            WriteScreen1 = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-            WriteScreen1.write('No-Spectrum')
-            WriteScreen1.close
+            save_layout('No-Spectrum')
             NowPlayingLayout = 'No-Spectrum'
     else:
         NowPlayingLayout = NowPlayingLayoutSave
@@ -205,8 +184,6 @@ oledPlayFormatRefreshLoopCount = 3
 #     
 GPIO.setmode(GPIO.BCM) 
 GPIO.setwarnings(False)
-
-firstStart = True
 
 if DisplayTechnology == 'spi1322':
    from luma.core.interface.serial import spi
@@ -238,22 +215,10 @@ if DisplayTechnology == 'st7735':
    from modules.display7735 import*
    from ConfigurationFiles.ScreenConfig7735 import*
 
-
-if firstStart == True:
-    if ledTechnology == None:
-        from modules.StatusLEDempty import*
-    if ledTechnology == 'GPIOusage':
-        from modules.StatusLEDgpio import*
-    if ledTechnology == 'pcf8574usage':
-        from modules.StatusLEDpcf import*
-
 if StandbyActive == True:
     GPIO.setup(13, GPIO.OUT)
     GPIO.setup(26, GPIO.IN)
     GPIO.output(13, GPIO.HIGH)
-
-b_obj = BytesIO() 
-crl = pycurl.Curl() 
 
 STATE_NONE = -1
 STATE_PLAYER = 0
@@ -279,7 +244,7 @@ if DisplayTechnology == 'spi1351':
     oled.WIDTH = 128
     oled.HEIGHT = 128
 if DisplayTechnology == 'st7735':
-    interface = spi(port=0, device=0,  cs_high=True, gpio_DC=14, gpio_RST=24)
+    interface = spi(port=0, device=0, gpio_DC=14, gpio_RST=24)
     oled = st7735(interface, rotate=oledrotation, width=160, height=128, h_offset=0, v_offset=0, bgr=False) 
     oled.WIDTH = 160
     oled.HEIGHT = 128
@@ -316,8 +281,6 @@ oled.activeAlbum = ''
 oled.activeAlbumart = ''
 oled.activeSongs = ''                      #makes oled.activeSongs globaly usable
 oled.activePlaytime = ''                   #makes oled.activePlaytime globaly usable
-oled.randomTag = False                     #helper to detect if "Random/shuffle" is set
-oled.repeatTag = False                     #helper to detect if "repeat" is set
 oled.ShutdownFlag = False                  #helper to detect if "shutdown" is running. Prevents artifacts from Standby-Screen during shutdown
 varcanc = True                      #helper for pause -> stop timeout counter
 secvar = 0.0
@@ -474,12 +437,27 @@ def StandByWatcher():
         elif StandbySignal == 1:
             sleep(1)
 
-def sigterm_handler(signal, frame):
-    oled.ShutdownFlag = True
-    volumioIO.emit('stop')
-    GPIO.output(13, GPIO.LOW)
+def system_is_shutting_down():
+    """True while systemd is powering off/rebooting, False when only this service is stopped."""
+    try:
+        state = subprocess.run(['systemctl', 'is-system-running'], capture_output=True, text=True, timeout=2).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return True                     # cannot tell: keep the previous behaviour (show the logo)
+    return state == 'stopping'
+
+def sigterm_handler(signum, frame):
+    oled.ShutdownFlag = True            # stops the render loop
+    try:
+        volumioIO.emit('stop')
+    except Exception as error:
+        print('could not send stop to Volumio: ', error)
+    if StandbyActive == True:           # GPIO 13 is only set up when the standby circuit is used
+        GPIO.output(13, GPIO.LOW)
+    sleep(0.2)                          # let the render loop finish its last frame
     oled.clear()
-    show_logo("shutdown.ppm", oled)
+    if system_is_shutting_down():       # only show "shutdown in progress" when the Pi is really going down
+        show_logo(oledShutdownLogo, oled)
+    os._exit(0)                        # leave immediately so systemd does not wait for the stop timeout
 #________________________________________________________________________________________
 #________________________________________________________________________________________
 #
@@ -527,11 +505,9 @@ def GetWLANIP():
 #                                 /_/            
 #
 signal.signal(signal.SIGTERM, sigterm_handler)
-if StandbyActive == True and firstStart == True:
+if StandbyActive == True:
     StandByListen = threading.Thread(target=StandByWatcher, daemon=True)
     StandByListen.start()
-    if ledActive != True:
-       firstStart = False
 
 GetIP()
 #________________________________________________________________________________________
@@ -558,9 +534,13 @@ def display_update_service():
         image.paste("black", [0, 0, image.size[0], image.size[1]])
         try:
             oled.modal.DrawOn(image)
-        except AttributeError:
-            print("render error")
-            sleep(1) 
+        except AttributeError as error:
+            print("render error: ", repr(error))
+            traceback.print_exc()
+            sleep(1)
+        except Exception as error:      # e.g. state changed by the Socket.IO thread mid-frame; skip this frame
+            print("render error: ", repr(error))
+            sleep(0.1)
         cimg = image.crop((0, 0, oled.WIDTH, oled.HEIGHT)) 
         oled.display(cimg)
         sleep(UPDATE_INTERVAL)
@@ -607,7 +587,7 @@ def JPGPathfinder(String):
         JPGName = filenames[0]
         FullJPGPath = URLPath + JPGName
     except:
-        FullJPGPath = '/home/volumio/NR1-UI/NoCover.bmp'
+        FullJPGPath = os.path.join(BASE_DIR, 'NoCover.bmp')
     JPGSave(FullJPGPath)
     print('FullJPGPath: ', FullJPGPath)
 
@@ -620,7 +600,7 @@ def JPGSave(Path):
     new_width = 90
     new_height = 90
     new_rat = new_width/new_height
-    img = img.resize((new_width, new_height), Image.ANTIALIAS)
+    img = img.resize((new_width, new_height), Image.LANCZOS)
     img.save('/home/volumio/album.bmp') 
 
 def JPGSaveURL(link):
@@ -635,13 +615,13 @@ def JPGSaveURL(link):
                 f.write(url.read())
         img = Image.open('temp.jpg')
     except:
-        img = Image.open('/home/volumio/NR1-UI/NoCover.bmp')    
+        img = Image.open(os.path.join(BASE_DIR, 'NoCover.bmp'))    
     width, height = img.size
     asp_rat = width/height
     new_width = 90
     new_height = 90
     new_rat = new_width/new_height
-    img = img.resize((new_width, new_height), Image.ANTIALIAS)
+    img = img.resize((new_width, new_height), Image.LANCZOS)
     img.save('/home/volumio/album.bmp') 
 
 def onPushState(data):
@@ -744,28 +724,20 @@ def onPushState(data):
         else:
             oled.volume = 100
 
-        if 'repeat' in data:
-            oled.repeat = data['repeat']
-        
-        if 'repeatSingle' in data:
-            oled.repeatonce = data['repeatSingle']
+        # repeat/shuffle icons stay on screen as long as the flag is True; a missing
+        # or null value (some sources send null) keeps the last known state
+        if data.get('repeat') is not None:
+            oled.repeat = bool(data['repeat'])
 
-        if 'random' in data:
-            oled.shuffle = data['random']
+        if data.get('repeatSingle') is not None:
+            oled.repeatonce = bool(data['repeatSingle'])
+
+        if data.get('random') is not None:
+            oled.shuffle = bool(data['random'])
 
         if 'mute' in data:
             oled.mute = data['mute']
 
-        if ledActive == True and 'channels' in data:
-            channels = data['channels']
-            if newStatus != 'stop':
-                if channels == 2:
-                   StereoLEDon()
-                else:
-                    StereoLEDoff()
-            if newStatus == 'stop':
-                StereoLEDoff()
-    
         if 'duration' in data:
             oled.duration = data['duration']
         else:
@@ -773,10 +745,8 @@ def onPushState(data):
         if oled.duration == int(0):
             oled.duration = None
     
-        if 'seek' in data:
-            oled.seek = data['seek']
-        else:
-            oled.seek = None
+        # Volumio sends seek: null right after a track change; draw 0:00 instead of crashing the frame
+        oled.seek = data.get('seek') or 0
         if NR1UIRemoteActive == True:
             if 'albumart' in data:
                 newAlbumart = data['albumart']
@@ -818,14 +788,8 @@ def onPushState(data):
             ScrollSpecsFirstRound = True
             ScrollSpecsNextRound = False
             if oled.state == STATE_PLAYER and newStatus != 'stop':                                          #this is the "NowPlayingScreen"
-                if ledActive == True:
-                   PlayLEDon()
                 oled.modal.UpdatePlayingInfo()     #here is defined which "data" should be displayed in the class
-            if oled.state == STATE_PLAYER and newStatus == 'stop':                                          #this is the "Standby-Screen"
-                if ledActive == True:
-                   PlayLEDoff()
-                   StereoLEDoff()
-            
+
         if newStatus != oled.playState:
             varcanc = True                      #helper for pause -> stop timeout counter
             secvar = 0.0
@@ -833,18 +797,11 @@ def onPushState(data):
             if oled.state == STATE_PLAYER:
                 if oled.playState != 'stop':
                     if newStatus == 'pause':
-                        if ledActive == True:
-                            PlayLEDoff()
                         oled.playstateIcon = oledpauseIcon
                     if newStatus == 'play':
-                        if ledActive == True:
-                            PlayLEDon()
                         oled.playstateIcon = oledplayIcon
                     oled.modal.UpdatePlayingInfo()
                 else:
-                    if ledActive == True:
-                        PlayLEDoff()
-                        StereoLEDoff()
                     ScrollArtistTag = 0
                     ScrollArtistNext = 0
                     ScrollArtistFirstRound = True
@@ -920,7 +877,8 @@ class NowPlayingScreen():
     def __init__(self, height, width):
         self.height = height
         self.width = width
-        
+        self.UpdatePlayingInfo()        # create self.image/self.draw now, the first frame can be drawn before the first pushState
+
     def UpdatePlayingInfo(self):
         if DisplayTechnology != 'i2c1306': 
             self.image = Image.new('RGB', (self.width, self.height))
@@ -950,6 +908,10 @@ class NowPlayingScreen():
         global ScrollAlbumNext
         global ScrollAlbumFirstRound
         global ScrollAlbumNextRound
+        global ScrollSpecsTag
+        global ScrollSpecsNext
+        global ScrollSpecsFirstRound
+        global ScrollSpecsNextRound
 #__________________________________________________________________________________________________________
 #               _    ___________  ___      __                            __      
 #   _________  (_)  <  /__  /__ \|__ \    / /   ____ ___  ______  __  __/ /______
@@ -964,7 +926,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 cava_fifo = open("/tmp/cava_fifo", 'r')
                 data = cava_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -994,7 +956,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen2text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1033,7 +995,7 @@ class NowPlayingScreen():
                 self.draw.text((Screen2text06), oled.activeFormat, font=font4, fill='white')
 
                 self.RateString = str(oled.activeSamplerate) + ' / ' + oled.activeBitdepth
-                self.RateWidth, self.RateHeight = self.draw.textsize(self.RateString, font=font4)
+                self.RateWidth, self.RateHeight = textsize(self.draw, self.RateString, font=font4)
                 self.draw.text(((256 - self.RateWidth), Screen2text07[1]), self.RateString, font=font4, fill='white')
 
                 #self.draw.text((Screen2text07), str(oled.activeSamplerate), font=font4, fill='white')
@@ -1043,7 +1005,7 @@ class NowPlayingScreen():
                 if oled.duration != None:
                     self.playbackPoint = oled.seek / oled.duration / 10
                     self.bar = Screen2barwidth * self.playbackPoint / 100
-                    self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                    self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                     self.draw.text(((256 - self.DurationWidth), Screen2DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                     self.draw.rectangle((Screen2barLineX , Screen2barLineThick1, Screen2barLineX+Screen2barwidth, Screen2barLineThick2), outline=Screen2barLineBorder, fill=Screen2barLineFill)
                     self.draw.rectangle((self.bar+Screen2barLineX-Screen2barNibbleWidth, Screen2barThick1, Screen2barX+self.bar+Screen2barNibbleWidth, Screen2barThick2), outline=Screen2barBorder, fill=Screen2barFill)
@@ -1053,7 +1015,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 cava_fifo = open("/tmp/cava_fifo", 'r')
                 data = cava_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1083,7 +1045,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen2text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1125,7 +1087,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1155,7 +1117,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen4text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1188,7 +1150,7 @@ class NowPlayingScreen():
                 self.draw.text((Screen4text06), oled.activeFormat, font=font4, fill='white')
 
                 self.RateString = str(oled.activeSamplerate) + ' / ' + oled.activeBitdepth
-                self.RateWidth, self.RateHeight = self.draw.textsize(self.RateString, font=font4)
+                self.RateWidth, self.RateHeight = textsize(self.draw, self.RateString, font=font4)
                 self.draw.text(((256 - self.RateWidth), Screen2text07[1]), self.RateString, font=font4, fill='white')
 
                 #self.draw.text((Screen4text07), str(oled.activeSamplerate), font=font4, fill='white')
@@ -1214,7 +1176,7 @@ class NowPlayingScreen():
                     self.playbackPoint = oled.seek / oled.duration / 10
                     self.bar = Screen2barwidth * self.playbackPoint / 100
                     #self.draw.text((Screen4DurationText), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
-                    self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                    self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                     self.draw.text(((256 - self.DurationWidth), Screen4DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                     self.draw.rectangle((Screen4barLineX , Screen4barLineThick1, Screen4barLineX+Screen4barwidth, Screen4barLineThick2), outline=Screen4barLineBorder, fill=Screen4barLineFill)
                     self.draw.rectangle((self.bar+Screen4barLineX-Screen4barNibbleWidth, Screen4barThick1, Screen4barX+self.bar+Screen4barNibbleWidth, Screen4barThick2), outline=Screen4barBorder, fill=Screen4barFill)
@@ -1222,7 +1184,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1252,7 +1214,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen4text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1310,7 +1272,7 @@ class NowPlayingScreen():
                 data = cava_fifo.readline().strip().split(';')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font6)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font6)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1394,7 +1356,7 @@ class NowPlayingScreen():
                 data = cava_fifo.readline().strip().split(';')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font6)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font6)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1464,12 +1426,12 @@ class NowPlayingScreen():
         if NowPlayingLayout == 'VU-Meter-2' and newStatus != 'stop' and DisplayTechnology == 'spi1322':
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vu2.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vu2.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font8)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font8)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1505,7 +1467,7 @@ class NowPlayingScreen():
                 if oled.duration != None:
                     self.playbackPoint = oled.seek / oled.duration / 10
                     self.bar = Screen2barwidth * self.playbackPoint / 100
-                    self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                    self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                     self.draw.text(((256 - self.DurationWidth), Screen7DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                     self.draw.rectangle((Screen7barLineX , Screen7barLineThick1, Screen7barLineX+Screen7barwidth, Screen7barLineThick2), outline=Screen7barLineBorder, fill=Screen7barLineFill)
                     self.draw.rectangle((self.bar+Screen7barLineX-Screen7barNibbleWidth, Screen7barThick1, Screen7barX+self.bar+Screen7barNibbleWidth, Screen7barThick2), outline=Screen7barBorder, fill=Screen7barFill)  
@@ -1522,12 +1484,12 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vu2.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vu2.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font8)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font8)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1572,12 +1534,12 @@ class NowPlayingScreen():
             global spectrumPeaksR
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vudig.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vudig.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
-                spec_gradient = np.linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
+                spec_gradient = linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font13)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font13)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width - 60:
                     if ScrollArtistFirstRound == True:
@@ -1607,7 +1569,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int(((self.width-59-self.ArtistWidth)/2) + 60), Screen8text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font13, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font14)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font14)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width - 60:
                     if ScrollSongFirstRound == True:
@@ -1703,12 +1665,12 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vudig.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vudig.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
-                spec_gradient = np.linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
+                spec_gradient = linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1738,7 +1700,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen8text11[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1841,7 +1803,7 @@ class NowPlayingScreen():
                             self.draw.rectangle((i*Screen1specWide1, Screen1specYposTag, i*Screen1specWide1+Screen1specWide2, Screen1specYposTag-int(data[i])), outline = Screen1specBorder, fill =Screen1specFill)  #(255, 255, 255, 200) means Icon is nearly white. Change 200 to 0 -> icon is not visible. scale = 0-255
                         except:
                             pass
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1869,7 +1831,7 @@ class NowPlayingScreen():
                             self.ArtistPosition = (Screen1text01)
                 if self.ArtistWidth <= self.width:                  # center text
                     self.ArtistPosition = (0, Screen1text01[1]) #(int((self.width-self.ArtistWidth)/2), Screen1text01[1])  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1908,7 +1870,7 @@ class NowPlayingScreen():
         if NowPlayingLayout == 'Essential' and newStatus != 'stop' and DisplayTechnology == 'i2c1306':
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font3)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font3)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -1936,7 +1898,7 @@ class NowPlayingScreen():
                             self.ArtistPosition = (Screen2text01)
                 if self.ArtistWidth <= self.width:                  # center text
                     self.ArtistPosition = (0, Screen2text01[1]) #(int((self.width-self.ArtistWidth)/2), Screen2text01[1])  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font5)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font5)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -1976,7 +1938,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font3)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font3)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -2004,7 +1966,7 @@ class NowPlayingScreen():
                             self.ArtistPosition = (Screen2text01)
                 if self.ArtistWidth <= self.width:                  # center text
                     self.ArtistPosition = (0, Screen2text01[1]) #(int((self.width-self.ArtistWidth)/2), Screen2text01[1])  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font5)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font5)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -2041,7 +2003,7 @@ class NowPlayingScreen():
         if NowPlayingLayout == 'Progress-Bar' and newStatus != 'stop' and DisplayTechnology == 'i2c1306':
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -2069,7 +2031,7 @@ class NowPlayingScreen():
                             self.ArtistPosition = (Screen4text01)
                 if self.ArtistWidth <= self.width:                  # center text
                     self.ArtistPosition = (1, Screen4text01[1]) #(int((self.width-self.ArtistWidth)/2), Screen4text01[1])  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -2114,7 +2076,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -2142,7 +2104,7 @@ class NowPlayingScreen():
                             self.ArtistPosition = (Screen4text01)
                 if self.ArtistWidth <= self.width:                  # center text
                     self.ArtistPosition = (0, Screen4text01[1]) #(int((self.width-self.ArtistWidth)/2), Screen4text01[1])  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -2187,7 +2149,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 cava_fifo = open("/tmp/cava_fifo", 'r')
                 data = cava_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2217,7 +2179,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = ((int((self.width-62-self.ArtistWidth)/2) + 42), Screen2text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin + 41
                 if self.SongWidth >= self.width -62:
                     if ScrollSongFirstRound == True:
@@ -2271,7 +2233,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 cava_fifo = open("/tmp/cava_fifo", 'r')
                 data = cava_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2301,7 +2263,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen2text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin + 41
                 if self.SongWidth >= self.width - 62:
                     if ScrollSongFirstRound == True:
@@ -2343,7 +2305,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2373,7 +2335,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen4text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin + 41
                 if self.SongWidth >= self.width - 62:
                     if ScrollSongFirstRound == True:
@@ -2417,7 +2379,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2447,7 +2409,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen4text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin + 41
                 if self.SongWidth >= self.width - 62:
                     if ScrollSongFirstRound == True:
@@ -2487,7 +2449,7 @@ class NowPlayingScreen():
                 data = cava_fifo.readline().strip().split(';')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font6)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font6)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2571,7 +2533,7 @@ class NowPlayingScreen():
                 data = cava_fifo.readline().strip().split(';')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font6)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font6)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2641,12 +2603,12 @@ class NowPlayingScreen():
         if NowPlayingLayout == 'VU-Meter-2' and newStatus != 'stop' and DisplayTechnology == 'Braun':
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vu2.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vu2.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font6)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font6)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2699,12 +2661,12 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vu2.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vu2.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
                 TextBaustein = oled.activeArtist + ' - ' + oled.activeSong
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(TextBaustein, font=font6)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, TextBaustein, font=font6)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2749,12 +2711,12 @@ class NowPlayingScreen():
             global spectrumPeaksRR
             if newStatus != 'stop' and oled.duration != None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vudig.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vudig.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
-                spec_gradient = np.linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
+                spec_gradient = linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font9)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font9)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 60:
                     if ScrollArtistFirstRound == True:
@@ -2784,7 +2746,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int(((self.width-59-self.ArtistWidth)/2) + 60), Screen8text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font9, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font10)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font10)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin + 41
                 if self.SongWidth >= self.width - 60:
                     if ScrollSongFirstRound == True:
@@ -2879,12 +2841,12 @@ class NowPlayingScreen():
                 image.paste(self.image, (0, 0))
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                logoImage = Image.open('/home/volumio/NR1-UI/img/vudig.png').convert('RGB')
+                logoImage = Image.open(os.path.join(BASE_DIR, 'img/vudig.png')).convert('RGB')
                 self.image.paste(logoImage, (0, 0))
-                spec_gradient = np.linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
+                spec_gradient = linspace(Screen8specGradstart, Screen8specGradstop, Screen8specGradSamples)
                 cava2_fifo = open("/tmp/cava2_fifo", 'r')
                 data2 = cava2_fifo.readline().strip().split(';')
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin + 41
                 if self.ArtistWidth >= self.width - 62:
                     if ScrollArtistFirstRound == True:
@@ -2913,7 +2875,7 @@ class NowPlayingScreen():
                 if self.ArtistWidth <= self.width - 62:                  # center text
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen8text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin + 41
                 if self.SongWidth >= self.width - 62:
                     if ScrollSongFirstRound == True:
@@ -3010,7 +2972,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 self.playbackPoint = oled.seek / oled.duration / 10
                 self.bar = Screen1barwidth * self.playbackPoint / 100
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3040,7 +3002,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen1text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.AlbumWidth, self.AlbumHeight = self.draw.textsize(oled.activeAlbum, font=font3)
+                self.AlbumWidth, self.AlbumHeight = textsize(self.draw, oled.activeAlbum, font=font3)
                 self.AlbumStopPosition = self.AlbumWidth - self.width + AlbumEndScrollMargin
                 if self.AlbumWidth >= self.width:
                     if ScrollAlbumFirstRound == True:
@@ -3070,7 +3032,7 @@ class NowPlayingScreen():
                     self.AlbumPosition = (int((self.width-self.AlbumWidth)/2), Screen1text09[1])  
                 self.draw.text((self.AlbumPosition), oled.activeAlbum, font=font3, fill=(0, 255, 0))
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font5)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font5)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3102,7 +3064,7 @@ class NowPlayingScreen():
                 self.draw.text((Screen1text28), oled.playstateIcon, font=labelfont, fill=(0, 255, 0))
 
                 self.SpecsString = oled.activeFormat + '  ' + str(oled.activeSamplerate) + '/' + oled.activeBitdepth
-                self.SpecsWidth, self.SpecsHeight = self.draw.textsize(self.SpecsString, font=font4)
+                self.SpecsWidth, self.SpecsHeight = textsize(self.draw, self.SpecsString, font=font4)
                 self.SpecsStopPosition = self.SpecsWidth - self.width + SpecsEndScrollMargin
                 if self.SpecsWidth >= self.width:
                     if ScrollSpecsFirstRound == True:
@@ -3132,7 +3094,7 @@ class NowPlayingScreen():
                     self.SpecsPosition = (int((self.width-self.SpecsWidth)/2), Screen1text06[1])  
                 self.draw.text((self.SpecsPosition), self.SpecsString, font=font4, fill=(0, 255, 0))
                 self.draw.text((Screen1ActualPlaytimeText), str(timedelta(seconds=round(float(oled.seek) / 1000))), font=font4, fill='white')
-                self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                 self.draw.text(((128 - self.DurationWidth), Screen1DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                 self.draw.rectangle((Screen1barLineX , Screen1barLineThick1, Screen1barLineX+Screen1barwidth, Screen1barLineThick2), outline=Screen1barLineBorder, fill=Screen1barLineFill)
                 self.draw.rectangle((self.bar+Screen1barLineX-Screen1barNibbleWidth, Screen1barThick1, Screen1barX+self.bar+Screen1barNibbleWidth, Screen1barThick2), outline=Screen1barBorder, fill=Screen1barFill)          
@@ -3140,7 +3102,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3170,7 +3132,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen1text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
                 if oled.activeAlbum != None:
-                    self.AlbumWidth, self.AlbumHeight = self.draw.textsize(oled.activeAlbum, font=font)
+                    self.AlbumWidth, self.AlbumHeight = textsize(self.draw, oled.activeAlbum, font=font)
                     self.AlbumStopPosition = self.AlbumWidth - self.width + AlbumEndScrollMargin
                     if self.AlbumWidth >= self.width:
                         if ScrollAlbumFirstRound == True:
@@ -3200,7 +3162,7 @@ class NowPlayingScreen():
                         self.AlbumPosition = (int((self.width-self.AlbumWidth)/2), Screen1text09[1])  
                     self.draw.text((self.AlbumPosition), oled.activeAlbum, font=font, fill=(0, 255, 0))
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3242,7 +3204,7 @@ class NowPlayingScreen():
                     pass
                 self.playbackPoint = oled.seek / oled.duration / 10
                 self.bar = Screen2barwidth * self.playbackPoint / 100
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3273,7 +3235,7 @@ class NowPlayingScreen():
                 self.draw.text((self.SongPosition), oled.activeSong, font=font3, fill=(0, 255, 0))
                 self.draw.text((Screen2text28), oled.playstateIcon, font=labelfont, fill=(0, 255, 0))
                 self.draw.text((Screen2ActualPlaytimeText), str(timedelta(seconds=round(float(oled.seek) / 1000))), font=font4, fill='white')
-                self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                 self.draw.text(((128 - self.DurationWidth), Screen1DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                 self.draw.rectangle((Screen2barLineX , Screen2barLineThick1, Screen2barLineX+Screen2barwidth, Screen2barLineThick2), outline=Screen2barLineBorder, fill=Screen2barLineFill)
                 self.draw.rectangle((self.bar+Screen2barLineX-Screen2barNibbleWidth, Screen2barThick1, Screen2barX+self.bar+Screen2barNibbleWidth, Screen2barThick2), outline=Screen2barBorder, fill=Screen2barFill)
@@ -3286,7 +3248,7 @@ class NowPlayingScreen():
                     self.image.paste(self.image2, (19, 0))
                 except: 
                     pass
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3324,7 +3286,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 self.playbackPoint = oled.seek / oled.duration / 10
                 self.bar = Screen3barwidth * self.playbackPoint / 100
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3354,7 +3316,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen3text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font5)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font5)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3385,7 +3347,7 @@ class NowPlayingScreen():
                 self.draw.text((self.SongPosition), oled.activeSong, font=font5, fill='white')
                 self.draw.text((Screen3text28), oled.playstateIcon, font=labelfont, fill=(0, 255, 0))
                 self.SpecsString = oled.activeFormat + '  ' + str(oled.activeSamplerate) + '/' + oled.activeBitdepth
-                self.SpecsWidth, self.SpecsHeight = self.draw.textsize(self.SpecsString, font=font4)
+                self.SpecsWidth, self.SpecsHeight = textsize(self.draw, self.SpecsString, font=font4)
                 self.SpecsStopPosition = self.SpecsWidth - self.width + SpecsEndScrollMargin
                 if self.SpecsWidth >= self.width:
                     if ScrollSpecsFirstRound == True:
@@ -3421,7 +3383,7 @@ class NowPlayingScreen():
                         except:
                             pass
                 self.draw.text((Screen3ActualPlaytimeText), str(timedelta(seconds=round(float(oled.seek) / 1000))), font=font4, fill='white')
-                self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                 self.draw.text(((128 - self.DurationWidth), Screen3DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                 self.draw.rectangle((Screen3barLineX , Screen3barLineThick1, Screen3barLineX+Screen3barwidth, Screen3barLineThick2), outline=Screen3barLineBorder, fill=Screen3barLineFill)
                 self.draw.rectangle((self.bar+Screen3barLineX-Screen3barNibbleWidth, Screen3barThick1, Screen3barX+self.bar+Screen3barNibbleWidth, Screen3barThick2), outline=Screen3barBorder, fill=Screen3barFill)          
@@ -3431,7 +3393,7 @@ class NowPlayingScreen():
                 cava_fifo = open("/tmp/cava_fifo", 'r')
                 data = cava_fifo.readline().strip().split(';')
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3461,7 +3423,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen3text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3510,7 +3472,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 self.playbackPoint = oled.seek / oled.duration / 10
                 self.bar = Screen1barwidth * self.playbackPoint / 100
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3540,7 +3502,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen1text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.AlbumWidth, self.AlbumHeight = self.draw.textsize(oled.activeAlbum, font=font3)
+                self.AlbumWidth, self.AlbumHeight = textsize(self.draw, oled.activeAlbum, font=font3)
                 self.AlbumStopPosition = self.AlbumWidth - self.width + AlbumEndScrollMargin
                 if self.AlbumWidth >= self.width:
                     if ScrollAlbumFirstRound == True:
@@ -3570,7 +3532,7 @@ class NowPlayingScreen():
                     self.AlbumPosition = (int((self.width-self.AlbumWidth)/2), Screen1text09[1])  
                 self.draw.text((self.AlbumPosition), oled.activeAlbum, font=font3, fill=(0, 255, 0))
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font5)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font5)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3601,7 +3563,7 @@ class NowPlayingScreen():
                 self.draw.text((self.SongPosition), oled.activeSong, font=font5, fill='white')
                 self.draw.text((Screen1text28), oled.playstateIcon, font=labelfont, fill=(0, 255, 0))
                 self.SpecsString = oled.activeFormat + '  ' + str(oled.activeSamplerate) + '/' + oled.activeBitdepth
-                self.SpecsWidth, self.SpecsHeight = self.draw.textsize(self.SpecsString, font=font4)
+                self.SpecsWidth, self.SpecsHeight = textsize(self.draw, self.SpecsString, font=font4)
                 self.SpecsStopPosition = self.SpecsWidth - self.width + SpecsEndScrollMargin
                 if self.SpecsWidth >= self.width:
                     if ScrollSpecsFirstRound == True:
@@ -3631,7 +3593,7 @@ class NowPlayingScreen():
                     self.SpecsPosition = (int((self.width-self.SpecsWidth)/2), Screen1text06[1])  
                 self.draw.text((self.SpecsPosition), self.SpecsString, font=font4, fill=(0, 255, 0))
                 self.draw.text((Screen1ActualPlaytimeText), str(timedelta(seconds=round(float(oled.seek) / 1000))), font=font4, fill='white')
-                self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                 self.draw.text(((160 - self.DurationWidth), Screen1DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                 self.draw.rectangle((Screen1barLineX , Screen1barLineThick1, Screen1barLineX+Screen1barwidth, Screen1barLineThick2), outline=Screen1barLineBorder, fill=Screen1barLineFill)
                 self.draw.rectangle((self.bar+Screen1barLineX-Screen1barNibbleWidth, Screen1barThick1, Screen1barX+self.bar+Screen1barNibbleWidth, Screen1barThick2), outline=Screen1barBorder, fill=Screen1barFill)          
@@ -3639,7 +3601,7 @@ class NowPlayingScreen():
 
             if newStatus != 'stop' and oled.duration == None:
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3669,7 +3631,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen1text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
                 if oled.activeAlbum != None:
-                    self.AlbumWidth, self.AlbumHeight = self.draw.textsize(oled.activeAlbum, font=font)
+                    self.AlbumWidth, self.AlbumHeight = textsize(self.draw, oled.activeAlbum, font=font)
                     self.AlbumStopPosition = self.AlbumWidth - self.width + AlbumEndScrollMargin
                     if self.AlbumWidth >= self.width:
                         if ScrollAlbumFirstRound == True:
@@ -3698,7 +3660,7 @@ class NowPlayingScreen():
                     if self.AlbumWidth <= self.width:                  # center text
                         self.AlbumPosition = (int((self.width-self.AlbumWidth)/2), Screen1text09[1])  
                     self.draw.text((self.AlbumPosition), oled.activeAlbum, font=font, fill=(0, 255, 0))
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3739,7 +3701,7 @@ class NowPlayingScreen():
                     pass
                 self.playbackPoint = oled.seek / oled.duration / 10
                 self.bar = Screen2barwidth * self.playbackPoint / 100
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3770,7 +3732,7 @@ class NowPlayingScreen():
                 self.draw.text((self.SongPosition), oled.activeSong, font=font3, fill=(0, 255, 0))
                 self.draw.text((Screen2text28), oled.playstateIcon, font=labelfont, fill=(0, 255, 0))
                 self.draw.text((Screen2ActualPlaytimeText), str(timedelta(seconds=round(float(oled.seek) / 1000))), font=font4, fill='white')
-                self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                 self.draw.text(((160 - self.DurationWidth), Screen1DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                 self.draw.rectangle((Screen2barLineX , Screen2barLineThick1, Screen2barLineX+Screen2barwidth, Screen2barLineThick2), outline=Screen2barLineBorder, fill=Screen2barLineFill)
                 self.draw.rectangle((self.bar+Screen2barLineX-Screen2barNibbleWidth, Screen2barThick1, Screen2barX+self.bar+Screen2barNibbleWidth, Screen2barThick2), outline=Screen2barBorder, fill=Screen2barFill)
@@ -3783,7 +3745,7 @@ class NowPlayingScreen():
                     self.image.paste(self.image2, (35, 0))
                 except: 
                     pass
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3821,7 +3783,7 @@ class NowPlayingScreen():
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
                 self.playbackPoint = oled.seek / oled.duration / 10
                 self.bar = Screen3barwidth * self.playbackPoint / 100
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3851,7 +3813,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen3text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
 
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font5)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font5)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -3882,7 +3844,7 @@ class NowPlayingScreen():
                 self.draw.text((self.SongPosition), oled.activeSong, font=font5, fill='white')
                 self.draw.text((Screen3text28), oled.playstateIcon, font=labelfont, fill=(0, 255, 0))
                 self.SpecsString = oled.activeFormat + '  ' + str(oled.activeSamplerate) + '/' + oled.activeBitdepth
-                self.SpecsWidth, self.SpecsHeight = self.draw.textsize(self.SpecsString, font=font4)
+                self.SpecsWidth, self.SpecsHeight = textsize(self.draw, self.SpecsString, font=font4)
                 self.SpecsStopPosition = self.SpecsWidth - self.width + SpecsEndScrollMargin
                 if self.SpecsWidth >= self.width:
                     if ScrollSpecsFirstRound == True:
@@ -3918,7 +3880,7 @@ class NowPlayingScreen():
                         except:
                             pass
                 self.draw.text((Screen3ActualPlaytimeText), str(timedelta(seconds=round(float(oled.seek) / 1000))), font=font4, fill='white')
-                self.DurationWidth, self.DurationHeight = self.draw.textsize(str(timedelta(seconds=oled.duration)), font=font4)
+                self.DurationWidth, self.DurationHeight = textsize(self.draw, str(timedelta(seconds=oled.duration)), font=font4)
                 self.draw.text(((160 - self.DurationWidth), Screen3DurationText[1]), str(timedelta(seconds=oled.duration)), font=font4, fill='white')
                 self.draw.rectangle((Screen3barLineX , Screen3barLineThick1, Screen3barLineX+Screen3barwidth, Screen3barLineThick2), outline=Screen3barLineBorder, fill=Screen3barLineFill)
                 self.draw.rectangle((self.bar+Screen3barLineX-Screen3barNibbleWidth, Screen3barThick1, Screen3barX+self.bar+Screen3barNibbleWidth, Screen3barThick2), outline=Screen3barBorder, fill=Screen3barFill)          
@@ -3928,7 +3890,7 @@ class NowPlayingScreen():
                 cava_fifo = open("/tmp/cava_fifo", 'r')
                 data = cava_fifo.readline().strip().split(';')
                 self.image.paste(('black'), [0, 0, image.size[0], image.size[1]])
-                self.ArtistWidth, self.ArtistHeight = self.draw.textsize(oled.activeArtist, font=font)
+                self.ArtistWidth, self.ArtistHeight = textsize(self.draw, oled.activeArtist, font=font)
                 self.ArtistStopPosition = self.ArtistWidth - self.width + ArtistEndScrollMargin
                 if self.ArtistWidth >= self.width:
                     if ScrollArtistFirstRound == True:
@@ -3958,7 +3920,7 @@ class NowPlayingScreen():
                     self.ArtistPosition = (int((self.width-self.ArtistWidth)/2), Screen3text01[1])  
                 self.draw.text((self.ArtistPosition), oled.activeArtist, font=font, fill='white')
  
-                self.SongWidth, self.SongHeight = self.draw.textsize(oled.activeSong, font=font3)
+                self.SongWidth, self.SongHeight = textsize(self.draw, oled.activeSong, font=font3)
                 self.SongStopPosition = self.SongWidth - self.width + SongEndScrollMargin
                 if self.SongWidth >= self.width:
                     if ScrollSongFirstRound == True:
@@ -4166,11 +4128,27 @@ def ButtonB_PushEvent(hold_time):
             volumioIO.emit('stop')
             oled.modal.UpdateStandbyInfo()  
 
+def PlayPreviousTrack():
+    # Volumio's 'prev' restarts the current track when it has already played a
+    # few seconds (it only looks like a jump back), so pick the previous queue
+    # entry directly. Shuffle keeps Volumio's own history-based 'prev'.
+    pos = oled.playPosition
+    if oled.shuffle or not isinstance(pos, int) or not oled.queue:
+        volumioIO.emit('prev')
+        return
+    if pos > 0:
+        target = pos - 1
+    elif oled.repeat:
+        target = len(oled.queue) - 1    # wrap around to the last track
+    else:
+        target = 0                      # first track: restart it
+    volumioIO.emit('play', {'value': target})
+
 def ButtonC_PushEvent(hold_time):
     if hold_time < 2:
         print('ButtonC short press event')
         if oled.state == STATE_PLAYER and oled.playState != 'stop':
-            volumioIO.emit('prev')
+            PlayPreviousTrack()
         if oled.state == STATE_PLAYER and oled.playState == 'stop':
             print ('RightKnob_PushEvent SHORT')
             SetState(STATE_SCREEN_MENU)
@@ -4179,12 +4157,9 @@ def ButtonC_PushEvent(hold_time):
             sleep(0.2)
     elif oled.state == STATE_PLAYER and oled.playState != 'stop':
         print('ButtonC long press event')
-        if repeatTag == False:
-            volumioIO.emit('setRepeat', {"value":"true"})
-            repeatTag = True            
-        elif repeatTag == True:
-            volumioIO.emit('setRepeat', {"value":"false"})
-            repeatTag = False
+        # toggle based on the state Volumio reports (pushState keeps oled.repeat in sync)
+        oled.repeat = not oled.repeat
+        volumioIO.emit('setRepeat', {"value": oled.repeat})
        
 def ButtonD_PushEvent(hold_time):
     if hold_time < 2:
@@ -4192,13 +4167,11 @@ def ButtonD_PushEvent(hold_time):
         if oled.state == STATE_PLAYER and oled.playState != 'stop':
             volumioIO.emit('next')
         if oled.state == STATE_PLAYER and oled.playState == 'stop':
-            b_obj = BytesIO()
-            crl = pycurl.Curl()
-            crl.setopt(crl.URL, 'localhost:3000/api/v1/collectionstats')
-            crl.setopt(crl.WRITEDATA, b_obj)
-            crl.perform()
-            crl.close()
-            get_body = b_obj.getvalue()
+            try:
+                get_body = requests.get('http://{}:{}/api/v1/collectionstats'.format(volumio_host, volumio_port), timeout=5).content
+            except requests.RequestException as error:
+                print('collectionstats request failed: ', error)
+                get_body = b'{}'
             print('getBody',get_body)
             SetState(STATE_LIBRARY_INFO)
             oled.playState = 'info'
@@ -4208,12 +4181,9 @@ def ButtonD_PushEvent(hold_time):
             SetState(STATE_PLAYER)
     elif oled.state == STATE_PLAYER and oled.playState != 'stop':
         print('ButtonD long press event')
-        if randomTag == False:
-            volumioIO.emit('setRandom', {"value":"true"})
-            randomTag = True
-        elif randomTag == True:
-            volumioIO.emit('setRandom', {"value":"false"})
-            randomTag = False
+        # toggle based on the state Volumio reports (pushState keeps oled.shuffle in sync)
+        oled.shuffle = not oled.shuffle
+        volumioIO.emit('setRandom', {"value": oled.shuffle})
 
 def RightKnob_RotaryEvent(dir):
     global emit_track
@@ -4246,9 +4216,7 @@ def RightKnob_PushEvent(hold_time):
             global NowPlayingLayout
             oled.SelectedScreen = oled.modal.SelectedOption()
             Screen = ScreenList[oled.SelectedScreen]
-            WriteSelScreen = open('/home/volumio/NR1-UI/ConfigurationFiles/LayoutSet.txt', 'w')
-            WriteSelScreen.write(Screen)
-            WriteSelScreen.close
+            save_layout(Screen)
             NowPlayingLayout = Screen
             SetState(STATE_PLAYER)
             volumioIO.emit('stop') 
@@ -4284,17 +4252,6 @@ RightKnob_Rotation.setCallback(RightKnob_RotaryEvent)
 #/_____/\____/\____/\__/     /_____/\____/\__, /\____/  (_)  
 #    
 show_logo(oledBootLogo, oled)
-if ledActive == True and firstStart == True:
-    SysStart()
-#show_logo(oled1BootLogo, oled)
-#show_logo2(oled2BootLogo, oled2)
-if ledActive == True and firstStart == True:
-    Processor = threading.Thread(target=CPUload, daemon=True)
-    Processor.start()
-    firstStart = False
-else: 
-    firstStart = False
-#sleep(2.0)
 sleep(2)
 SetState(STATE_PLAYER)
 #________________________________________________________________________________________

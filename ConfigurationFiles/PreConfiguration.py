@@ -4,15 +4,11 @@ StandbyActive = False
 #config for NR1-UI-Remote
 NR1UIRemoteActive = True
 
-#config for LED
-ledActive = True
-ledTechnology = "pcf8574usage"
-
 #config for GPIO Buttons
-oledBtnA = 4
-oledBtnB = 17
-oledBtnC = 5
-oledBtnD = 6
+oledBtnA = 5
+oledBtnB = 6
+oledBtnC = 4
+oledBtnD = 17
 oledRtrLeft = 22
 oledRtrRight = 23
 oledRtrBtn = 27

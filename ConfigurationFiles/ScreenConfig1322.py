@@ -61,27 +61,27 @@ Screen22specYposNoTag = 63
 #Config TextPositions NowPlaying-/StandBy-Screen:
 Screen4text01 = 0, -4            #Artist
 Screen4text02 = 0, 16            #Title
-Screen4text06 = 115, 41          #format
+Screen4text06 = 121, 41          #format
 Screen4text07 = 163, 41          #samplerate
 Screen4text08 = 220, 41          #bitdepth
 Screen4text008 = 200, 41         #Webradio Bitrate
 Screen4Text0008 = 130, 41        #Weebradio Tracktype
-Screen4text28 = 105, 40          #Play/Pause Indicator
+Screen4text28 = 111, 40          #Play/Pause Indicator
 Screen4text29 = 15, 41           #Volume Text
 Screen4text30 = 0, 39            #VolumeOn Symbol
 Screen4text31 = 0, 39            #VolumeOff Speaker symbol
 Screen4text32 = 54, 38           #VolumeOff Forbidden Symbol
-Screen4text33 = 88, 40           #repeat symbol
-Screen4text34 = 81, 41           #repeat once one
-Screen4text35 = 104, 40          #shuffle
+Screen4text33 = 98, 40           #repeat symbol
+Screen4text34 = 91, 41           #repeat once one
+Screen4text35 = 76, 40          #shuffle
 
 #"No Progress"
-Screen4text60 = 105, 50          #Play/Pause Indicator
+Screen4text60 = 111, 50          #Play/Pause Indicator
 Screen4Text61 = 130, 51          #Weebradio Tracktype
 Screen4text62 = 200, 51          #Webradio Bitrate
-Screen4text63 = 88, 50           #repeat symbol
-Screen4text64 = 81, 51           #repeat once one
-Screen4text65 = 104, 50          #shuffle
+Screen4text63 = 98, 50           #repeat symbol
+Screen4text64 = 91, 51           #repeat once one
+Screen4text65 = 76, 50          #shuffle
 Screen4text66 = 0, 49            #VolumeOn Symbol
 Screen4text67 = 0, 49            #VolumeOff Speaker symbol
 Screen4text68 = 15, 51           #Volume Text
@@ -210,7 +210,7 @@ Screen7barLineThick2 = 26     # 59 and 59 = 1 Pixel thick
 Screen7barBorder = 'white'
 Screen7barFill = 'black'
 Screen7barX = 0
-Screen7barThick1 = 24         #difference between both = thickness Screen4text60 = 120, 50       #Play/Pause Indicator
+Screen7barThick1 = 24         #difference between both = thickness 
 Screen8text01 = 60, -4        #Artist
 Screen8text02 = 60, 11       #Title
 Screen8text11 = 60, -4        #Artist
@@ -233,7 +233,7 @@ Screen8barLineThick1 = 34     #difference between both = thickness
 Screen8barLineThick2 = 34     # 59 and 59 = 1 Pixel thick
 Screen8barBorder = 'white'
 Screen8barFill = 'black'
-Screen8barX = Screen4text60 = 120, 50       #Play/Pause Indicator
+Screen8barX = 40
 
 #config for gradient color of the VU
 Screen8specGradstart = 80
@@ -243,7 +243,7 @@ Screen8specGradSamples = 32
 #___________________________________________________________________
 #Config TextPositions Media-Library-Info-Screen:
 oledtext10 = 138, 2      #Number of Artists
-oledtext11 = 138, 15     #Number of AlbumsScreen4text60 = 120, 50       #Play/Pause Indicator
+oledtext11 = 138, 15     #Number of Albums
 oledtext13 = 138, 41     #Summary of duration
 oledtext14 = 14, 2       #Text for Artists
 oledtext15 = 14, 15      #Text for Albums
@@ -256,7 +256,7 @@ oledtext21 = 0, 15       #icon for Albums
 oledtext22 = 0, 28       #icon for Songs
 oledtext23 = 0, 41       #icon for duration
 
-#___________________________________________________________________Screen4text60 = 120, 50       #Play/Pause Indicator
+#___________________________________________________________________
 oledAlb = 'Alben :'        #sets the Albums-text for the MediaLibrarayInfo
 oledSon = 'Songs :'        #sets the Songs-text for the MediaLibrarayInfo
 oledPla = 'Playtime :'     #sets the Playtime-text for the MediaLibrarayInfo
@@ -293,4 +293,32 @@ oledMenuHighlightColor = (255, 255, 255)
 oledMenuHighlightBackGround = (0, 0, 0)
 oledMenuNotSelectedColor = (80, 80, 80)
 oledMenuNotSelectedBackground = (0, 0, 0)
-Screen4text60 = 105, 50       #Play/Pause IndicatorScreen4text60 = 120, 50       #Play/Pause Indicator
+Screen4text60 = 111, 50       #Play/Pause Indicator
+
+#___________________________________________________________________
+# Restored: these values were removed by commit 032f495 but are still used by
+# volumioui.py (VU-Meter-2/-Bar layouts, queue/layout menus, library info screen).
+Screen7barThick2 = 28         # 56 and 62 = 6 Pixel thick
+Screen7barNibbleWidth = 2
+Screen8barThick1 = 32         #difference between both = thickness 
+Screen8barThick2 = 36         # 56 and 62 = 6 Pixel thick
+Screen8barNibbleWidth = 2
+Screen8leftVUDistance = 22  #startpoint oft the VU from the left side of the screen
+Screen8leftVUWide1 = 7      #spacing/width of each value -> 32max value from cava * 7 = 224pixels width
+Screen8leftVUWide2 = 4      #width of each Value from cava ->   Value <= Screen8leftVUWide1 -> results in Spaces between / Value >= Screen8leftVUWide1 -> continous Bar 
+Screen8leftVUYpos1 = 40
+Screen8leftVUYpos2 = 46
+Screen8rightVUDistance = 22
+Screen8rightVUWide1 = 7
+Screen8rightVUWide2 = 4
+Screen8rightVUYpos1 = 56
+Screen8rightVUYpos2 = 62
+Screen8fallingTime = 0.3      # lower = faster drop / higher = longer hold time
+Screen8PeakWidth = 2          # wdith of the peak indicator in pixels
+oledtext12 = 138, 28     #Number of Songs
+oledListEntrys = 4
+oledEmptyListText = 'no items..'
+oledEmptyListTextPosition = 0, 4
+oledListTextPosX = 2
+oledListTextPosY = 16    #height of each Entry (4x16 = 64)
+oledArt = 'Interpreten :'  #sets the Artists-text for the MediaLibrarayInfo

@@ -1,0 +1,19 @@
+[Unit]
+Description=VolumioUI (display, buttons and rotary encoder for Volumio)
+After=volumio.service
+Wants=volumio.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/volumio
+ExecStart=@APP_DIR@/venv/bin/python -u @APP_DIR@/volumioui.py
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=volumioui
+User=volumio
+Group=volumio
+
+[Install]
+WantedBy=multi-user.target
